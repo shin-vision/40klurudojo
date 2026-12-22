@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>40K ルール道場</title>
+<meta name="claude:search" content="Warhammer 40,000 第11版のルールを覚える練習ゲーム。1バトルラウンドをフェイズ順に進めるラウンドモードと、射撃や白兵などのフェイズだけを繰り返すフェイズ別モードがある。命中・負傷・セーブの計算、突撃の成功率、策略やデスガードの苦痛状態を絡めた期待値判断を、難易度別に答えながらダイスを振って進める。暗い緑と骨色の画面。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ece6d3,#12160e);--card:light-dark(#f8f4e8,#1c2216);--ink:light-dark(#1d2116,#ece4cc);--mut:light-dark(#5d604f,#a8a68f);--acc:light-dark(#5f7a12,#b5cf3f);--bad:light-dark(#b0301e,#ff6a4d);--line:light-dark(#cfc7ad,#34402a);--en:light-dark(#2d5a8a,#7fb2e5)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.15;margin:0}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.wrap{max-width:880px;margin:0 auto;padding:0 16px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:#1a2412;color:#ece4cc;padding:26px 0 0;border-bottom:4px solid #b5cf3f}
+header h1{font-size:clamp(32px,7vw,48px);font-weight:900}
+header p{color:#b9b79f;margin:6px 0 16px;font-size:15px}
+nav{display:flex;gap:4px}
+nav button{flex:1;min-height:48px;background:transparent;border:0;border-bottom:4px solid transparent;margin-bottom:-4px;color:#b9b79f;font-weight:700}
+nav button[aria-selected=true]{color:#ece4cc;border-color:#ece4cc}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:14px 0}
+.seg{display:flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{min-height:44px;padding:0 14px;background:var(--card);border:0;border-inline-start:1px solid var(--line)}
+.seg button:first-child{border:0}
+.seg button[aria-pressed=true]{background:var(--acc);color:var(--bg);font-weight:700}
+.score{font-size:15px;color:var(--mut)}.score b{color:var(--ink);font-size:20px}
+</style>
+<header><div class="wrap">
+<h1>40K ルール道場</h1>
+<p>第11版。1ラウンドを通して流れを覚えるか、フェイズを抜き出して反復するか。</p>
+<nav role="tablist">
+<button role="tab" id="t-round" aria-selected="true">ラウンド</button>
+<button role="tab" id="t-phase" aria-selected="false">フェイズ別</button>
+<button role="tab" id="t-ref" aria-selected="false">早見表</button>
+</nav></div></header>
+<div class="wrap"><div class="bar">
+<div class="seg" id="diff"><button data-d="1" aria-pressed="true">初級</button><button data-d="2" aria-pressed="false">中級</button><button data-d="3" aria-pressed="false">上級</button></div>
+<div class="score">正解 <b id="sc">0</b> / <span id="tot">0</span>　連続 <b id="st">0</b></div>
+</div>
+<p class="dnote" id="dnote"></p>
+</div>
+
+<style>
+.dnote{margin:-4px 0 12px;font-size:14px;color:var(--mut)}
+main{padding-bottom:64px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:12px}
+.ph{display:inline-block;font-size:13px;font-weight:900;padding:2px 10px;border-radius:99px;background:var(--acc);color:var(--bg)}
+.ph.en{background:var(--en)}
+.ttl{font-size:18px;font-weight:700;margin:8px 0 6px}
+.q{font-size:18px;font-weight:700;margin:10px 0 12px}
+.opts{display:grid;gap:8px}
+.opts button{min-height:50px;text-align:start;padding:10px 14px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg)}
+.opts button.ok{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 22%,var(--bg))}
+.opts button.ng{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 18%,var(--bg))}
+.opts button:disabled{cursor:default}
+.exp{margin-top:12px;padding:10px 14px;border-inline-start:4px solid var(--acc);background:var(--bg);border-radius:0 10px 10px 0;font-size:15px}
+.exp.ng{border-color:var(--bad)}
+.go{margin-top:12px;min-height:48px;width:100%;border:0;border-radius:10px;background:var(--acc);color:var(--bg);font-weight:900;font-size:17px}
+.prof{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:10px;margin:8px 0}
+.unit{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--bg)}
+.unit.e{border-color:color-mix(in srgb,var(--en) 60%,var(--line))}
+.unit h3{font-size:16px;margin-bottom:4px}
+.stats{display:flex;flex-wrap:wrap;gap:2px 10px;font-size:14px;font-variant-numeric:tabular-nums}
+.stats b{color:var(--acc)}
+.unit.e .stats b{color:var(--en)}
+.wpn{font-size:14px;margin-top:6px;padding-top:6px;border-top:1px dashed var(--line)}
+.tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.tag{font-size:13px;padding:0 8px;border-radius:99px;border:1px solid var(--acc);color:var(--acc)}
+.tag.c{border-color:var(--mut);color:var(--mut)}
+.src{font-size:12px;color:var(--mut);margin-top:4px}
+.dice{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}
+.die{width:30px;height:30px;border-radius:6px;display:grid;place-items:center;font-weight:900;border:1.5px solid var(--line);background:var(--bg);font-size:15px}
+.die.ok{border-color:var(--acc);color:var(--acc)}
+.die.cr{background:var(--acc);color:var(--bg);border-color:var(--acc)}
+.flowline{display:flex;flex-wrap:wrap;gap:4px;font-size:14px;margin:6px 0}
+.flowline span{padding:2px 8px;border-radius:6px;background:var(--bg);border:1px solid var(--line)}
+.flowline b{color:var(--acc)}
+.ev{display:grid;gap:6px;margin-top:8px}
+.ev div{font-size:14px}
+.ev i{display:block;height:10px;border-radius:5px;background:var(--mut);margin-top:2px}
+.ev .best i{background:var(--acc)}
+.pick{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 12px}
+.pick button{min-height:44px;padding:0 14px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg)}
+.pick button[aria-pressed=true]{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 22%,var(--bg));font-weight:700}
+.rail{display:flex;gap:4px;margin:4px 0 14px;position:sticky;top:0;z-index:2;background:var(--bg);padding:8px 0}
+.rail span{flex:1;text-align:center;font-size:13px;padding:6px 0;border-radius:8px;background:var(--card);border:1px solid var(--line);color:var(--mut)}
+.rail span.on{background:var(--acc);color:var(--bg);font-weight:900;border-color:var(--acc)}
+.rail span.en.on{background:var(--en);border-color:var(--en)}
+table{border-collapse:collapse;width:100%;font-size:15px}
+td,th{border-bottom:1px solid var(--line);padding:6px 8px;text-align:start;vertical-align:top}
+.note{font-size:13px;color:var(--mut)}
+</style>
+<main class="wrap" id="main"></main>
+
+<script>
+{
+/* ================= 基本 ================= */
+const $=i=>document.getElementById(i);
+const R=n=>1+Math.floor(Math.random()*n);
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const cl=(x,a,b)=>Math.max(a,Math.min(b,x));
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const S={tab:'round',d:1,sc:0,tot:0,st:0,me:null,en:null,phase:'shoot'};
+const DN=['','初級','中級','上級'];
+
+/* ================= データ =================
+ src: ok=11版の公開データで確認 / chk=10版値などで要確認 / gen=練習用の汎用値 */
+const U={
+ gStd:{nm:'標準歩兵',fac:'汎用',n:5,M:6,T:4,Sv:3,W:2,Ld:6,kw:['INFANTRY'],src:'gen',
+   rw:{nm:'ライフル',rng:24,A:2,sk:3,S:4,AP:0,D:1,ab:{}},mw:{nm:'近接武器',melee:1,A:3,sk:3,S:4,AP:0,D:1,ab:{}}},
+ gLight:{nm:'軽歩兵',fac:'汎用',n:10,M:6,T:3,Sv:5,W:1,Ld:7,kw:['INFANTRY'],src:'gen',
+   rw:{nm:'ライフル',rng:24,A:1,sk:4,S:3,AP:0,D:1,ab:{rf:1}},mw:{nm:'近接武器',melee:1,A:1,sk:4,S:3,AP:0,D:1,ab:{}}},
+ gHeavy:{nm:'重装歩兵',fac:'汎用',n:3,M:5,T:5,Sv:2,W:3,Ld:6,kw:['INFANTRY'],src:'gen',
+   rw:{nm:'重ライフル',rng:24,A:2,sk:3,S:5,AP:-1,D:1,ab:{}},mw:{nm:'重近接武器',melee:1,A:3,sk:3,S:6,AP:-2,D:2,ab:{}}},
+ pm:{nm:'プレイグマリーン',fac:'デスガード',dg:1,n:7,M:5,T:6,Sv:3,W:2,Ld:6,kw:['INFANTRY','BATTLELINE'],src:'ok',bless:1,
+   rw:{nm:'ボルトガン',rng:24,A:2,sk:3,S:5,AP:-1,D:1,ab:{lethal:1}},mw:{nm:'疫病ナイフ',melee:1,A:3,sk:3,S:5,AP:-1,D:1,ab:{lethal:1}}},
+ bl:{nm:'ブライトロード・ターミネーター',fac:'デスガード',dg:1,n:3,M:5,T:7,Sv:2,inv:4,W:3,Ld:6,kw:['INFANTRY','TERMINATOR'],src:'chk',
+   rw:{nm:'コンビボルター',rng:24,A:2,sk:3,S:5,AP:-1,D:1,ab:{lethal:1,rf:2}},mw:{nm:'ブボティックブレード',melee:1,A:3,sk:3,S:5,AP:-2,D:2,ab:{lethal:1}}},
+ ds:{nm:'デスシュラウド・ターミネーター',fac:'デスガード',dg:1,n:3,M:5,T:7,Sv:2,inv:4,W:4,Ld:6,kw:['INFANTRY','TERMINATOR'],src:'ok',
+   rw:{nm:'プレイグスパート・ガントレット',rng:12,A:'D6',sk:0,S:3,AP:0,D:1,ab:{torrent:1,ign:1,anti:['INFANTRY',4]}},
+   mw:{nm:'マンリーパー（ストライク）',melee:1,A:4,sk:2,S:8,AP:-2,D:2,ab:{lethal:1}},
+   mw2:{nm:'マンリーパー（スウィープ）',melee:1,A:8,sk:3,S:4,AP:-1,D:1,ab:{lethal:1}}},
+ int:{nm:'インターセッサー分隊',fac:'スペースマリーン',n:5,M:6,T:4,Sv:3,W:2,Ld:6,kw:['INFANTRY','BATTLELINE'],src:'ok',
+   rw:{nm:'ボルトライフル',rng:24,A:2,sk:3,S:4,AP:-1,D:1,ab:{heavy:1}},mw:{nm:'近接武器',melee:1,A:3,sk:3,S:4,AP:0,D:1,ab:{}}},
+ sis:{nm:'バトルシスター分隊',fac:'アデプタ・ソロリタス',n:10,M:6,T:3,Sv:3,inv:6,W:1,Ld:7,kw:['INFANTRY','BATTLELINE'],src:'ok',
+   rw:{nm:'ボルトガン',rng:24,A:1,sk:3,S:4,AP:0,D:1,ab:{rf:1}},mw:{nm:'近接武器',melee:1,A:1,sk:4,S:3,AP:0,D:1,ab:{}}},
+ inf:{nm:'インフラクター',fac:'エンペラーズチルドレン',n:5,M:7,T:5,Sv:3,W:2,Ld:6,kw:['INFANTRY','BATTLELINE'],src:'ok',
+   rw:{nm:'ボルトピストル',rng:12,A:1,sk:3,S:5,AP:-1,D:1,ab:{pistol:1}},mw:{nm:'デュエリングサーベル',melee:1,A:4,sk:3,S:5,AP:-1,D:1,ab:{prec:1}}},
+ term:{nm:'ターミネーター分隊',fac:'スペースマリーン',n:5,M:5,T:6,Sv:2,inv:4,W:3,Ld:6,kw:['INFANTRY','TERMINATOR'],src:'chk',
+   rw:{nm:'ストームボルター',rng:24,A:2,sk:3,S:4,AP:0,D:1,ab:{rf:2}},mw:{nm:'パワーフィスト',melee:1,A:3,sk:3,S:8,AP:-2,D:2,ab:{}}},
+};
+const POOL={1:{me:['gStd'],en:['gStd','gLight','gHeavy']},2:{me:['pm','bl'],en:['int','sis','inf','term']},3:{me:['pm','bl','ds'],en:['int','sis','inf','term']}};
+const SRC={ok:'数値：11版の公開データで確認',chk:'数値：一部10版値・要確認',gen:'数値：練習用の汎用値'};
+const PLAGUE={rattle:'ラトルジョイント・エイグ（セーブ1悪化）',skull:'スカルスクワーム・ブライト（相手の射撃に対し遮蔽、相手の白兵の命中-1）',scab:'スカブラス・ソウルロット（M・Ld・OCが1悪化）'};
+
+/* ================= ルール計算 ================= */
+const dice=v=>{if(typeof v==='number')return v;const m=/^(\d*)D(\d)(?:\+(\d+))?$/.exec(v);let x=0;for(let i=0;i<+(m[1]||1);i++)x+=R(+m[2]);return x+(+(m[3]||0))};
+const woundNeed=(s,t)=>s>=2*t?2:s>t?3:s===t?4:s*2<=t?6:5;
+const P2=n=>{let c=0;for(let a=1;a<=6;a++)for(let b=1;b<=6;b++)if(a+b>=n&&a+b>2)c++;return c/36};
+const pct=x=>Math.round(x*100)+'%';
+
+function hitInfo(w,c){
+  if(w.ab.torrent)return {need:0,txt:'トレント：自動命中（クリティカルにはならない）'};
+  if(c.snap)return {need:6,txt:'オーバーウォッチ：修正前の6だけが命中'};
+  let s=w.sk;const n=[];
+  if(!w.melee){
+    if(c.cover){if(w.ab.ign)n.push('遮蔽無視なのでBSは悪化しない');else{s++;n.push('目標が遮蔽 → BSが1悪化')}}
+    if(c.plunge){s--;n.push('高所(3"以上)から → BSが1改善')}
+  }
+  s=cl(s,2,6);let m=0;
+  if(w.ab.heavy&&c.still&&!w.melee){m++;n.push('ヘヴィ＋静止 → 命中+1')}
+  if(c.skullAtk&&w.melee){m--;n.push('スカルスクワーム → 白兵の命中-1')}
+  m=cl(m,-1,1);const need=cl(s-m,2,6);
+  return {need,txt:`${w.melee?'WS':'BS'} ${w.sk}+`+(n.length?'。'+n.join('、'):'')+`。結果 ${need}+（1は常に失敗、6は常に成功）`};
+}
+function woundInfo(w,t,c){
+  const T=Math.max(1,t.T-(c.affl?1:0));const need=woundNeed(w.S,T);
+  let txt=`S${w.S} 対 T${T}`+(c.affl?`（元T${t.T}、苦痛状態で-1）`:'')+` → ${need}+`;
+  if(w.ab.anti&&t.kw.includes(w.ab.anti[0]))txt+=`。アンチ${w.ab.anti[0]} ${w.ab.anti[1]}+：修正前${w.ab.anti[1]}以上はクリティカル負傷`;
+  return {need,T,txt,anti:w.ab.anti&&t.kw.includes(w.ab.anti[0])?w.ab.anti[1]:7};
+}
+function saveInfo(w,t,c){
+  const sv=t.Sv+(c.affl&&c.plague==='rattle'?1:0);const arm=sv-w.AP;const inv=t.inv||7;const need=Math.min(arm,inv);
+  let txt=`Sv${t.Sv}+`+(sv!==t.Sv?`（ラトルジョイントで${sv}+）`:'')+` に AP${w.AP} → ${arm>=7?'通常セーブ不可':arm+'+'}`;
+  if(t.inv)txt+=`。不屈 ${t.inv}++ はAPの影響を受けないので良い方 → ${need>=7?'不可':need+'+'}`;
+  return {need,txt:txt+'。'};
+}
+function dmgRoll(w,c,t){let d=dice(w.D);if(w.ab.melta&&c.half)d+=w.ab.melta;if(t.dr)d=Math.max(1,d-1);return d}
+
+/* 1回分の攻撃を解決。ts={alive,cur}を更新し、ログを返す */
+function attack(w,nAtk,t,ts,c){
+  const L={A:0,hr:[],hits:0,crit:0,auto:0,wr:[],wnd:0,critW:0,sr:[],fail:0,dmg:0,kills:0};
+  for(let m=0;m<nAtk;m++){L.A+=dice(w.A);if(w.ab.rf&&c.half)L.A+=w.ab.rf}
+  const H=hitInfo(w,c),Wd=woundInfo(w,t,c),Sv=saveInfo(w,t,c);
+  let cr=c.cmd,hits=0;
+  const hok=x=>c.snap?x===6:(x===6||(x!==1&&x>=H.need));
+  for(let i=0;i<L.A;i++){
+    if(w.ab.torrent){hits++;continue}
+    let r=R(6);if(!hok(r)&&cr==='hit'){cr=null;r=R(6)}
+    L.hr.push(r);if(!hok(r))continue;
+    if(r===6&&!c.snap||c.snap&&r===6){L.crit++;if(w.ab.sus)hits+=w.ab.sus;if(w.ab.lethal&&!(w.ab.dev&&c.crit==='dev')){L.auto++;continue}}
+    hits++;
+  }
+  L.hits=hits+L.auto;
+  const critW=x=>x===6||x>=Wd.anti;const wok=x=>critW(x)||(x!==1&&x>=Wd.need);
+  let norm=L.auto,mort=0;
+  for(let i=0;i<hits;i++){
+    let r=R(6);if(!wok(r)&&w.ab.twin)r=R(6);else if(!wok(r)&&cr==='wound'){cr=null;r=R(6)}
+    L.wr.push(r);if(!wok(r))continue;
+    if(critW(r))L.critW++;
+    if(w.ab.dev&&critW(r)){mort++;continue}
+    norm++;
+  }
+  L.wnd=norm+mort;
+  for(let i=0;i<norm;i++){const r=R(6);L.sr.push(r);if(r===1||r<Sv.need)L.fail++}
+  const lose=n=>{let x=0;for(let i=0;i<n;i++){if(t.fnp&&R(6)>=t.fnp)continue;x++}return x};
+  for(let i=0;i<L.fail;i++){const l=lose(dmgRoll(w,c,t));L.dmg+=l;if(ts.alive<=0)continue;ts.cur-=l;if(ts.cur<=0){L.kills++;ts.alive--;ts.cur=t.W}}
+  for(let i=0;i<mort;i++){const l=lose(dmgRoll(w,c,t));L.dmg+=l;if(ts.alive<=0)continue;if(l>=ts.cur){L.kills++;ts.alive--;ts.cur=t.W}else ts.cur-=l}
+  return L;
+}
+function ev(w,nAtk,t,alive,c,N=5000){let k=0,d=0;for(let i=0;i<N;i++){const L=attack(w,nAtk,t,{alive,cur:t.W},c);k+=L.kills;d+=L.dmg}return {k:k/N,d:d/N}}
+
+/* ================= 表示部品 ================= */
+const abList=ab=>{const o=[];if(ab.rf)o.push('高速射撃 '+ab.rf);if(ab.melta)o.push('メルタ '+ab.melta);if(ab.heavy)o.push('ヘヴィ');if(ab.lethal)o.push('リーサルヒット');if(ab.sus)o.push('サステインヒット '+ab.sus);if(ab.dev)o.push('デヴァステイティングウーンズ');if(ab.torrent)o.push('トレント');if(ab.ign)o.push('遮蔽無視');if(ab.anti)o.push('アンチ歩兵 '+ab.anti[1]+'+');if(ab.pistol)o.push('ピストル');if(ab.prec)o.push('プレシジョン');return o};
+const wLine=w=>`<div class="wpn"><b>${esc(w.nm)}</b>　${w.rng?w.rng+'"':'白兵'}　A${w.A}　${w.melee?'WS':'BS'}${w.ab.torrent?'—':w.sk+'+'}　S${w.S}　AP${w.AP}　D${w.D}<div class="tags">${abList(w.ab).map(x=>`<span class="tag">${x}</span>`).join('')}</div></div>`;
+function uCard(u,ts,side){
+  const a=ts?ts.alive:u.n;
+  return `<div class="unit ${side==='e'?'e':''}"><h3>${side==='e'?'敵':'自軍'}：${esc(u.nm)}</h3><div class="stats"><span>残り <b>${a}/${u.n}</b>体</span><span>M <b>${u.M}"</b></span><span>T <b>${u.T}</b></span><span>Sv <b>${u.Sv}+</b></span>${u.inv?`<span>不屈 <b>${u.inv}++</b></span>`:''}<span>W <b>${u.W}</b></span><span>Ld <b>${u.Ld}+</b></span></div>${wLine(u.rw)}${wLine(u.mw)}${u.mw2?wLine(u.mw2):''}<div class="src">${esc(u.fac)}・${SRC[u.src]}</div></div>`;
+}
+const dieRow=(arr,ok,cr)=>`<div class="dice">${arr.map(r=>`<span class="die ${cr&&cr(r)?'cr':ok(r)?'ok':''}">${r}</span>`).join('')}</div>`;
+function logHtml(w,L,t,c){
+  const H=hitInfo(w,c),Wd=woundInfo(w,t,c),Sv=saveInfo(w,t,c);
+  let h=`<div class="flowline"><span>攻撃 <b>${L.A}</b></span><span>命中 <b>${L.hits}</b>${L.auto?`（うち自動負傷${L.auto}）`:''}</span><span>負傷 <b>${L.wnd}</b></span><span>セーブ失敗 <b>${L.fail}</b></span><span>ダメージ <b>${L.dmg}</b></span><span>撃破 <b>${L.kills}</b>体</span></div>`;
+  if(L.hr.length)h+=`<div class="note">命中ロール（${H.need}+、濃い色はクリティカル）</div>`+dieRow(L.hr,r=>c.snap?r===6:r===6||r!==1&&r>=H.need,r=>r===6);
+  if(L.wr.length)h+=`<div class="note">負傷ロール（${Wd.need}+）</div>`+dieRow(L.wr,r=>r===6||r>=Wd.anti||r!==1&&r>=Wd.need,r=>r===6||r>=Wd.anti);
+  if(L.sr.length)h+=`<div class="note">防御側のセーブ（${Sv.need>=7?'不可':Sv.need+'+'}、色付きは成功）</div>`+dieRow(L.sr,r=>r!==1&&r>=Sv.need);
+  return h;
+}
+const ctxTags=a=>a.length?`<div class="tags">${a.map(x=>`<span class="tag c">${esc(x)}</span>`).join('')}</div>`:'';
+
+/* ================= 問題の部品 ================= */
+const NEED=['2+','3+','4+','5+','6+'];
+const qHit=(w,c)=>{const h=hitInfo(w,c);return {q:`${esc(w.nm)}の命中に必要な出目は？`,opts:w.ab.torrent?['自動命中','3+','4+','5+']:NEED,a:h.need?h.need+'+':'自動命中',e:h.txt}};
+const qWound=(w,t,c)=>{const x=woundInfo(w,t,c);return {q:'負傷に必要な出目は？',opts:NEED,a:x.need+'+',e:x.txt+'。（SがTの2倍以上2+／超3+／同じ4+／未満5+／半分以下6+）'}};
+const qSave=(w,t,c,who)=>{const x=saveInfo(w,t,c);return {q:`${who||'防御側'}のセーブに必要な出目は？`,opts:[...NEED,'セーブ不可'],a:x.need>=7?'セーブ不可':x.need+'+',e:x.txt}};
+const qProb=(n,lbl)=>{const set=new Set([pct(P2(n))]);for(const d of [-2,2,-1,1,3,-3])if(set.size<4&&n+d>=3&&n+d<=12)set.add(pct(P2(n+d)));return {q:`${lbl}：2D6で${n}以上が出る確率は？`,opts:shuffle([...set]).sort((a,b)=>parseInt(b)-parseInt(a)),a:pct(P2(n)),e:`2D6で${n}以上は36通り中${Math.round(P2(n)*36)}通り。7以上58%、8以上42%、9以上28%が目安。`}};
+
+/* ================= ステップ実行 ================= */
+let RUN=null;
+function startRun(steps,st,end){RUN={steps,i:0,st,end};$('log').innerHTML='';next()}
+function next(){
+  while(RUN.i<RUN.steps.length){
+    const f=RUN.steps[RUN.i++];const sp=f(RUN.st);
+    if(!sp)continue;if(Array.isArray(sp)){RUN.steps.splice(RUN.i,0,...sp);continue}
+    render(sp);return;
+  }
+  RUN.end&&RUN.end(RUN.st);
+}
+function mark(ok){S.tot++;if(ok){S.sc++;S.st++}else S.st=0;$('sc').textContent=S.sc;$('tot').textContent=S.tot;$('st').textContent=S.st}
+function setRail(ph){document.querySelectorAll('.rail span').forEach(s=>s.classList.toggle('on',s.dataset.p===ph))}
+function render(sp){
+  if(sp.ph)setRail(sp.rail||sp.ph);
+  const box=document.createElement('div');box.className='card';
+  const body=typeof sp.body==='function'?sp.body():(sp.body||'');
+  box.innerHTML=`${sp.ph?`<span class="ph ${sp.enemy?'en':''}">${esc(sp.ph)}</span>`:''}${sp.t?`<div class="ttl">${sp.t}</div>`:''}${body}${sp.q?`<div class="q">${sp.q}</div><div class="opts">${sp.opts.map((o,i)=>`<button data-i="${i}">${esc(o)}</button>`).join('')}</div>`:''}<div class="fx"></div>`;
+  $('log').appendChild(box);
+  const fx=box.querySelector('.fx');
+  const goBtn=lbl=>{const b=document.createElement('button');b.className='go';b.textContent=lbl||'次へ';b.onclick=()=>{b.remove();next()};fx.appendChild(b)};
+  if(sp.q){
+    const good=sp.good||(i=>sp.opts[i]===sp.a);
+    box.querySelectorAll('.opts button').forEach(b=>b.onclick=()=>{
+      const i=+b.dataset.i,ok=good(i);
+      box.querySelectorAll('.opts button').forEach(x=>{x.disabled=true;if(good(+x.dataset.i))x.classList.add('ok')});
+      if(!ok)b.classList.add('ng');
+      if(!sp.nograde)mark(ok);
+      const extra=sp.after?sp.after(i,ok,RUN.st)||'':'';
+      const e=typeof sp.e==='function'?sp.e(i):sp.e;
+      fx.innerHTML=(sp.nograde?'':`<div class="exp ${ok?'':'ng'}">${ok?'正解。':'不正解。正解は「'+esc(sp.a||sp.opts.filter((_,j)=>good(j)).join('／'))+'」。'}${e||''}</div>`)+extra;
+      goBtn();
+    });
+  }else{if(sp.run){fx.innerHTML=sp.run(RUN.st)||''}goBtn(sp.go)}
+  if(RUN.i>1)box.scrollIntoView({block:'start',behavior:'smooth'});
+}
+
+/* ================= シナリオ状態 ================= */
+function newState(meK,enK,d){
+  const me=U[meK],en=U[enK];
+  const st={d,me,en,ms:{alive:me.n,cur:me.W},es:{alive:en.n,cur:en.W},dist:12+R(9),cover:d>=2&&Math.random()<.5,enShot:Math.random()<.5,
+    round:d>=2?R(3):1,cp:{me:1,en:1},affl:false,inCont:false,plague:'rattle',shocked:false,advanced:false,engaged:false,charged:false,used:{},firstStrat:{}};
+  if(me.dg&&d>=2)st.inCont=Math.random()<.3;
+  if(d>=2&&Math.random()<.35){st.ms.alive=Math.floor(me.n/2)}
+  return st;
+}
+const ctxMe=(st,w)=>({half:w.rng&&st.dist<=w.rng/2,cover:st.cover,affl:st.affl,plague:st.plague,crit:'lethal'});
+const sumBody=st=>`<div class="prof">${uCard(st.me,st.ms,'m')}${uCard(st.en,st.es,'e')}</div>`;
+
+/* ----- コマンドフェイズ ----- */
+function sCommand(){return [
+ st=>({ph:'コマンド',t:`バトルラウンド${st.round}・あなたの手番`,body:sumBody(st)+ctxTags([`敵との距離 ${st.dist}"`,st.cover?'敵は地形の中（遮蔽）':'敵は開けた場所',st.enShot?'敵は前の手番に射撃した':'敵は前の手番に射撃していない',`CP あなた${st.cp.me}／相手${st.cp.en}`])+(st.me.dg&&st.d>=2?`<p class="note">デスガード：伝染範囲内の敵は苦痛状態（T-1＋選んだ疫病）。疫病：${PLAGUE[st.plague]}</p>`:'')}),
+ st=>st.me.dg&&st.d>=3?{ph:'コマンド',q:'（宣戦布告時に選ぶ）疫病のうち、苦痛状態の敵に「自分の攻撃のダメージ」を伸ばすのは？',opts:['ラトルジョイント・エイグ','スカルスクワーム・ブライト','スカブラス・ソウルロット'],a:'ラトルジョイント・エイグ',e:'ラトルジョイントはセーブ1悪化で火力が伸びる。スカルスクワームは敵の射撃・白兵を弱める守りの疫病、スカブラスは移動と目標確保(OC)を削る。このラウンドはあなたが選んだ疫病で進める。',after:i=>{RUN.st.plague=['rattle','skull','scab'][i]}}:null,
+ st=>({ph:'コマンド',q:'コマンドフェイズで最初に起きることは？',opts:['両プレイヤーが1CPずつ得る','あなただけ1CP得る','あなただけ2CP得る','CPは得ない'],a:'両プレイヤーが1CPずつ得る',e:'手番に関係なく両者が1CP。',after:()=>{st.cp.me++;st.cp.en++;return `<p class="note">CP：あなた ${st.cp.me}／相手 ${st.cp.en}</p>`}}),
+ st=>st.ms.alive<=st.me.n/2?[
+  ()=>({ph:'コマンド',q:`自軍ユニットは残り${st.ms.alive}/${st.me.n}体。バトルショック判定は必要？`,opts:['必要（半数以下）','不要'],a:'必要（半数以下）',e:'開始時の兵数の半分以下なら判定する。すでにバトルショック中のユニットも解除のために判定する（11版）。'}),
+  ()=>({ph:'コマンド',...qProb(st.me.Ld,`Ld${st.me.Ld}+で判定に合格する確率`)}),
+  ()=>({ph:'コマンド',t:'バトルショック判定',run:()=>{const a=R(6),b=R(6);st.shocked=a+b<st.me.Ld;return `<div class="dice"><span class="die ok">${a}</span><span class="die ok">${b}</span></div><p>合計 ${a+b} → ${st.shocked?'<b>失敗</b>。バトルショック：OCが「—」、策略の対象にできない、アクション不可。':'<b>合格</b>。'}</p>`}}),
+  ()=>st.d>=3&&st.shocked?{ph:'コマンド',q:'判定に失敗した後で、インセインブレイバリー（1CP）を使って合格にできる？',opts:['できない','できる'],a:'できない',e:'インセインブレイバリーは「判定を振る直前」に使う策略（1バトル1回）。失敗してからでは遅い。'}:null
+ ]:null,
+];}
+
+/* ----- 移動フェイズ ----- */
+function sMove(){return [
+ st=>({ph:'移動',t:`敵まで ${st.dist}"`,body:ctxTags([`${st.me.rw.nm} 射程${st.me.rw.rng}"`,`移動力 ${st.me.M}"`]),
+   q:'この手番で射撃し、そのあと突撃もしたい。移動は？',opts:[`通常移動（最大${st.me.M}"）`,`アドバンス（${st.me.M}"＋D6）`,'動かない'],a:`通常移動（最大${st.me.M}"）`,
+   e:'アドバンスすると突撃宣言ができず、アサルト武器以外は射撃もできない。距離を詰めたいなら通常移動。',
+   after:(i)=>{if(i===1){st.advanced=true;const x=R(6);st.dist=Math.max(4,st.dist-st.me.M-x);return `<p class="note">アドバンス ${st.me.M}+${x}"。この手番は突撃できない。敵まで ${st.dist}"</p>`}if(i===0)st.dist=Math.max(4,st.dist-st.me.M);return `<p class="note">敵まで ${st.dist}"</p>`}}),
+ st=>st.d>=3&&st.cp.en>=1&&st.me.kw.includes('INFANTRY')&&st.dist<=24?[
+  ()=>({ph:'移動',enemy:1,t:'相手がCPを払おうとしている',q:'相手がオーバーウォッチ（1CP）を使えるタイミングは？',opts:['あなたの移動フェイズの終わり','あなたの突撃フェイズで突撃を宣言された時','あなたの射撃フェイズの開始時'],a:'あなたの移動フェイズの終わり',e:'11版では相手の移動フェイズ終了時に、交戦していないユニットが24"以内の敵へスナップショット（修正前6のみ命中）。'}),
+  ()=>({ph:'移動',enemy:1,t:`オーバーウォッチ：${esc(st.en.nm)} → あなた`,run:()=>{st.cp.en--;const c={snap:1,half:st.dist<=st.en.rw.rng/2};const L=attack(st.en.rw,st.es.alive,st.me,st.ms,c);return logHtml(st.en.rw,L,st.me,c)+`<p class="note">相手CP残り ${st.cp.en}</p>`}})
+ ]:null,
+];}
+
+/* ----- 射撃フェイズ ----- */
+function sShoot(){return [
+ st=>{const w=st.me.rw;
+   if(st.advanced&&!w.ab.assault)return {ph:'射撃',t:'射撃できない',body:'<p>アドバンスしたユニットは、アサルト武器以外で射撃できない。</p>'};
+   const hidden=st.d>=2&&st.cover&&st.en.kw.includes('INFANTRY')&&!st.enShot&&st.dist>15;
+   if(st.d>=2)return [()=>({ph:'射撃',t:`目標：${esc(st.en.nm)}（${st.dist}"）`,body:ctxTags([st.cover?'敵は地形の中':'敵は開けた場所',st.enShot?'敵は前の手番に射撃した':'敵はこのターンと前の手番に射撃していない']),q:'この敵を射撃の目標にできる？',opts:['できる','できない（隠れ状態）','できない（射程外）'],a:hidden?'できない（隠れ状態）':st.dist>w.rng?'できない（射程外）':'できる',
+     e:hidden?'地形内の歩兵が直近に射撃していないと隠れ状態になり、15"以内からしか狙えない。もっと近づく必要がある。':st.dist>w.rng?`射程${w.rng}"より遠い。`:'隠れ状態は「地形内の歩兵等」かつ「このターンと前のターンに射撃していない」かつ「15"より遠い」の時だけ。',
+     after:()=>{st.canShoot=!hidden&&st.dist<=w.rng}}),...shootCore()];
+   st.canShoot=st.dist<=w.rng;return shootCore();
+ },
+];}
+function shootCore(){return [
+ st=>{if(!st.canShoot)return {ph:'射撃',t:'このフェイズは射撃なし',body:'<p>次のフェイズへ。</p>'};
+   const w=st.me.rw,c=ctxMe(st,w);
+   if(st.inCont)st.affl=c.affl=true;
+   const tags=[];if(c.half&&w.ab.rf)tags.push(`半射程内（高速射撃 +${w.ab.rf}）`);if(c.cover)tags.push('目標は遮蔽');if(c.affl)tags.push('目標は苦痛状態');
+   return [
+    ()=>({ph:'射撃',t:`${esc(st.me.nm)}の${esc(w.nm)}で射撃`,body:ctxTags(tags)+(st.inCont?'<p class="note">敵は伝染範囲内なので苦痛状態（T-1＋疫病）。</p>':''),...qHit(w,c)}),
+    ()=>({ph:'射撃',...qWound(w,st.en,c)}),
+    ()=>({ph:'射撃',...qSave(w,st.en,c)}),
+    ()=>({ph:'射撃',t:'ダイスを振る',run:()=>{const L=attack(w,st.ms.alive,st.en,st.es,c);st.lastHits=L.hits;return logHtml(w,L,st.en,c)+`<p class="note">敵 残り ${st.es.alive}/${st.en.n}体</p>`}}),
+    ()=>st.me.bless&&st.lastHits>0&&st.es.alive>0&&!st.affl?{ph:'射撃',q:'プレイグマリーンの「ナーグルの祝福」で、命中させた敵はどうなる？',opts:['次のあなたの手番開始まで苦痛状態','このフェイズの終わりまでT-1','バトルショック判定を行う'],a:'次のあなたの手番開始まで苦痛状態',e:'射撃後、命中させた敵1ユニットを苦痛状態に。この後の白兵でT-1（＋疫病）が乗る。射撃→突撃の順番が活きるコンボ。',after:()=>{st.affl=true}}:null,
+   ];
+ },
+];}
+
+/* ----- 突撃フェイズ ----- */
+function sCharge(){return [
+ st=>{if(st.es.alive<=0)return {ph:'突撃',t:'敵は全滅した',body:''};
+   const ok=!st.advanced&&st.dist<=12&&!st.engaged;
+   return {ph:'突撃',t:`敵まで ${st.dist}"`,q:'突撃を宣言できる？',opts:['できる','できない'],a:ok?'できる':'できない',e:st.advanced?'アドバンスしたので突撃できない。':st.dist>12?'宣言には12"以内に敵が必要。':'12"以内でアドバンス・後退していないので宣言できる。',after:()=>{st.canCharge=ok}}},
+ st=>st.canCharge?[
+  ()=>st.d>=2?{ph:'突撃',q:'11版の突撃の手順は？',opts:['2D6を振ってから目標を宣言','目標を宣言してから2D6を振る','D6を振ってから宣言'],a:'2D6を振ってから目標を宣言',e:'出目を見てから届く敵を選べる。宣言時に12"以内の敵が必要。'}:null,
+  ()=>{st.need=cl(Math.ceil(st.dist)-1,3,12);return {ph:'突撃',...qProb(st.need,`交戦範囲に届くのに必要な出目はこの場面では${st.need}`)}},
+  ()=>({ph:'突撃',t:'突撃ロール',run:()=>{const a=R(6),b=R(6);st.cr=[a,b];st.charged=st.engaged=a+b>=st.need;return `<div class="dice"><span class="die ok">${a}</span><span class="die ok">${b}</span></div><p>合計 ${a+b}（必要 ${st.need}）→ <b>${st.engaged?'成功。交戦した':'失敗'}</b></p>`}}),
+  ()=>!st.engaged&&st.d>=3&&st.cp.me>=1&&!st.shocked?{ph:'突撃',q:'コマンドリロール（1CP）で突撃ロールを振り直すと？',opts:['2個とも振り直す','低い方1個だけ振り直す','1個選んで振り直す'],a:'2個とも振り直す',e:'コマンドリロールは通常ダイス1個だけだが、突撃ロールは全部振り直す。',
+    after:()=>{st.cp.me--;const a=R(6),b=R(6);st.charged=st.engaged=a+b>=st.need;return `<div class="dice"><span class="die ok">${a}</span><span class="die ok">${b}</span></div><p>振り直し：合計 ${a+b} → <b>${st.engaged?'成功':'失敗'}</b>（CP残り ${st.cp.me}）</p>`}}:null,
+ ]:null,
+];}
+
+/* ----- 白兵フェイズ ----- */
+function sFight(){return [
+ st=>{if(!st.engaged||st.es.alive<=0)return {ph:'白兵',t:'交戦なし',body:'<p>交戦していないので白兵は起きない。</p>'};
+   const steps=[];
+   steps.push(()=>({ph:'白兵',q:'白兵フェイズ、最初にユニットを起動するのは？',opts:['手番プレイヤー（あなた）','非手番プレイヤー（相手）','ロールオフで決める'],a:'手番プレイヤー（あなた）',e:'11版は手番側から交互。先攻持ちユニット同士でも手番側から。'}));
+   if(st.d>=2)steps.push(()=>({ph:'白兵',q:'パイルインはいつ行う？',opts:['全ユニットが戦う前に、手番側から交互にまとめて','各ユニットが戦う直前に','戦い終わった後にまとめて'],a:'全ユニットが戦う前に、手番側から交互にまとめて',e:'パイルインは最大3"。コンソリデートは全員が戦った後にまとめて。'}));
+   if(st.me.dg&&st.d>=2&&!st.affl)steps.push(()=>({ph:'白兵',q:'交戦中の敵は苦痛状態になる？',opts:['なる（伝染範囲内）','ならない'],a:'なる（伝染範囲内）',e:'交戦範囲はすぐ隣。伝染範囲（10版では最小3"、11版の値はアプリで確認）より内側なので苦痛状態。',after:()=>{st.affl=true}}));
+   if(st.me.mw2&&st.d>=3)steps.push(()=>{const c={affl:st.affl,plague:st.plague,charged:st.charged};const a=ev(st.me.mw,st.ms.alive,st.en,st.es.alive,c),b=ev(st.me.mw2,st.ms.alive,st.en,st.es.alive,c);const v=[a.k,b.k],mx=Math.max(...v);
+     return {ph:'白兵',t:'武器プロファイルを選ぶ',q:`${esc(st.en.nm)}（残り${st.es.alive}体）に対し、期待撃破数が高いのは？`,opts:['ストライク（A4 S8 AP-2 D2）','スウィープ（A8 S4 AP-1 D1）'],good:i=>v[i]>=mx*0.97-0.01,a:v[0]>=v[1]?'ストライク（A4 S8 AP-2 D2）':'スウィープ（A8 S4 AP-1 D1）',
+       e:`期待撃破数：ストライク ${v[0].toFixed(2)}体／スウィープ ${v[1].toFixed(2)}体（5000回試行）。W1の軽い敵は数で、W2以上や硬い敵はD2で。`,after:i=>{st.mwSel=i?st.me.mw2:st.me.mw}}});
+   steps.push(()=>{const w=st.mwSel||st.me.mw,c={affl:st.affl,plague:st.plague,charged:st.charged};st.fc=c;st.fw=w;
+     return [()=>({ph:'白兵',t:`${esc(st.me.nm)}の${esc(w.nm)}`,body:ctxTags(c.affl?['敵は苦痛状態']:[]),...qHit(w,c)}),()=>({ph:'白兵',...qWound(w,st.en,c)}),()=>({ph:'白兵',...qSave(w,st.en,c)}),
+       ()=>({ph:'白兵',t:'ダイスを振る',run:()=>{const L=attack(w,st.ms.alive,st.en,st.es,c);return logHtml(w,L,st.en,c)+`<p class="note">敵 残り ${st.es.alive}/${st.en.n}体</p>`}})]});
+   steps.push(()=>st.es.alive>0?[
+     ()=>{const c={skullAtk:st.affl&&st.plague==='skull'};const w=st.en.mw;st.rc=c;return {ph:'白兵',enemy:1,t:`相手の反撃：${esc(st.en.nm)}の${esc(w.nm)}（残り${st.es.alive}体）`,...qSave(w,st.me,{},'あなたのユニット')}},
+     ()=>({ph:'白兵',enemy:1,t:'相手がダイスを振る',run:()=>{const w=st.en.mw,L=attack(w,st.es.alive,st.me,st.ms,st.rc);return logHtml(w,L,st.me,st.rc)+`<p class="note">あなた 残り ${st.ms.alive}/${st.me.n}体${st.rc.skullAtk?'（スカルスクワームで相手の命中-1）':''}</p>`}}),
+   ]:null);
+   if(st.d>=2)steps.push(()=>({ph:'白兵',q:'コンソリデート（最大3"）はいつ？',opts:['全ユニットが戦った後にまとめて','各ユニットが戦った直後','次の移動フェイズ'],a:'全ユニットが戦った後にまとめて',e:'11版の変更点。'}));
+   return steps;
+ },
+];}
+
+/* ----- 相手の手番（簡略） ----- */
+function sEnemy(){return [
+ st=>st.d>=2&&!st.engaged&&st.es.alive>0&&st.ms.alive>0&&st.dist<=st.en.rw.rng?[
+  ()=>{const c={half:st.dist<=st.en.rw.rng/2,cover:st.affl&&st.plague==='skull'};st.ec=c;return {ph:'相手の射撃',enemy:1,rail:'相手',t:`${esc(st.en.nm)}の${esc(st.en.rw.nm)}があなたを撃つ`,body:ctxTags([c.half&&st.en.rw.ab.rf?'半射程内':'',c.cover?'スカルスクワーム：あなたは遮蔽扱い':''].filter(Boolean)),...qSave(st.en.rw,st.me,c,'あなたのユニット')}},
+  ()=>({ph:'相手の射撃',enemy:1,rail:'相手',t:'相手がダイスを振る',run:()=>{const L=attack(st.en.rw,st.es.alive,st.me,st.ms,st.ec);return logHtml(st.en.rw,L,st.me,st.ec)+`<p class="note">あなた 残り ${st.ms.alive}/${st.me.n}体</p>`}}),
+ ]:null,
+];}
+
+function summary(st){return {ph:'終了',rail:'終了',t:'ラウンド終了',body:sumBody(st)+`<p>敵 ${st.en.n-st.es.alive}体撃破／自軍 ${st.me.n-st.ms.alive}体損失／CP あなた${st.cp.me}・相手${st.cp.en}</p>`,go:'もう一度'}}
+
+/* ================= ルールクイズ（フェイズ別に1問追加） ================= */
+const QZ={
+ cmd:[['バトルショック状態のユニットは？','OCが「—」、策略の対象外、アクション不可',['移動できない','射撃に-1','白兵できない'],'11版では自動解除されず、コマンドフェイズの判定合格で解除。'],
+      ['1つのユニットに同じフェイズで使える策略は？','1つまで',['同名でなければ何個でも','1ターンに1つ','CPがある限り何個でも'],'11版の重要な変更。バフの重ねがけ不可。']],
+ move:[['予備戦力の配置制限は（11版）？','敵から8"より離れて',['9"より離れて','12"より離れて','6"より離れて'],'10版の9"から短縮。'],
+       ['ユニットのコヒーレンシーは（11版）？','全モデルが互いに9"以内',['2"以内に1体','2"以内に2体','6"以内に1体'],'11版で単純化。'],
+       ['移動中、味方ユニットは？','通り抜けられる',['通り抜けられない','1"以上離れて迂回','モンスターのみ通り抜け可'],'11版から。モデルの回転も無料。']],
+ shoot:[['遮蔽(地形内)の目標を撃つと？','射撃側のBSが1悪化',['目標のセーブ+1','目標に不屈6+','効果なし'],'10版の「セーブ+1」から変更。'],
+        ['プランジングファイアは？','3"以上の高所から地上を撃つとBS+1',['6"以上でAP+1','高所なら命中再ロール','高所なら遮蔽無視'],'11版で復活。'],
+        ['リーサルヒット（11版）は？','クリティカルヒットを自動負傷にできる（任意）',['追加ヒット','クリティカル負傷が致命傷','命中再ロール'],'任意になったので、デヴァステと両方ある武器は選べる。'],
+        ['デヴァステイティングウーンズ（11版）は？','Dと同じ致命傷、1回で最大1体まで',['セーブ不可の通常ダメージ','致命傷が隣のモデルへあふれる','ダメージ2倍'],'余剰は消える。']],
+ charge:[['突撃ロールで「2」が出たら？','修正がなければ必ず失敗',['距離が2"以内なら成功','振り直し必須','成功'],'2D6の最低値は常に失敗。'],
+         ['突撃宣言の条件にないものは？','目標が視界内であること',['12"以内に敵がいる','交戦していない','アドバンス・後退していない'],'11版は出目を見てから届く目標を宣言。']],
+ fight:[['先攻(Fights First)を持つ相手と白兵。最初に動くのは？','手番側から交互（先攻持ち同士）',['必ず相手','先攻持ちが常に先','ロールオフ'],'11版では先攻の信頼性が下がった。'],
+        ['交戦していないユニットが白兵に参加する方法は？','オーバーラン・ファイト（追加パイルイン後に戦う）',['参加できない','コマンドリロール','カウンターオフェンシブだけ'],'11版の新要素。']],
+};
+function quizStep(ph){return ()=>{const it=pick(QZ[ph]);const opts=shuffle([it[1],...it[2]]);return {ph:PHN[ph],t:'ルール確認',q:esc(it[0]),opts,a:it[1],e:it[3]}}}
+
+/* ================= モード ================= */
+const PHN={cmd:'コマンド',move:'移動',shoot:'射撃',charge:'突撃',fight:'白兵'};
+const RAIL=['コマンド','移動','射撃','突撃','白兵','相手','終了'];
+const railHtml=list=>`<div class="rail">${list.map(p=>`<span data-p="${p}" class="${p==='相手'?'en':''}">${p}</span>`).join('')}</div>`;
+
+function roundView(){
+  const pool=POOL[S.d];if(!pool.me.includes(S.me))S.me=pool.me[0];if(S.en&&!pool.en.includes(S.en))S.en=null;
+  $('main').innerHTML=`<div class="card" id="setup"><div class="ttl">1バトルラウンドを通して遊ぶ</div><p class="note">コマンド → 移動 → 射撃 → 突撃 → 白兵の順に、問題に答えながらダイスを振って進む。</p>
+   <div class="note">自軍</div><div class="pick" id="pm">${pool.me.map(k=>`<button data-k="${k}" aria-pressed="${k===S.me}">${esc(U[k].nm)}</button>`).join('')}</div>
+   <div class="note">敵</div><div class="pick" id="pe"><button data-k="" aria-pressed="${!S.en}">ランダム</button>${pool.en.map(k=>`<button data-k="${k}" aria-pressed="${k===S.en}">${esc(U[k].nm)}</button>`).join('')}</div>
+   <button class="go" id="start">ラウンド開始</button></div>${railHtml(RAIL)}<div id="log"></div>`;
+  $('pm').onclick=e=>{const k=e.target.dataset.k;if(k){S.me=k;roundView()}};
+  $('pe').onclick=e=>{const k=e.target.dataset.k;if(k!==undefined){S.en=k||null;roundView()}};
+  $('start').onclick=startRound;
+}
+function startRound(){
+  const st=newState(S.me,S.en||pick(POOL[S.d].en),S.d);
+  startRun([...sCommand(),...sMove(),...sShoot(),...sCharge(),...sFight(),...sEnemy(),s=>summary(s)],st,()=>startRound());
+}
+
+function phaseView(){
+  $('main').innerHTML=`<div class="card"><div class="ttl">フェイズを選んで反復</div><div class="pick" id="pp">${Object.entries(PHN).map(([k,v])=>`<button data-k="${k}" aria-pressed="${k===S.phase}">${v}</button>`).join('')}</div><p class="note">毎回ランダムな場面。最後にそのフェイズのルール問題が1問つく。</p></div><div id="log"></div>`;
+  $('pp').onclick=e=>{const k=e.target.dataset.k;if(k){S.phase=k;phaseView()}};
+  startPhase();
+}
+function startPhase(){
+  const pool=POOL[S.d];const me=pick(pool.me),en=pick(pool.en);const st=newState(me,en,S.d);const ph=S.phase;
+  let steps=[];
+  const intro=s=>({ph:PHN[ph],t:'場面',body:sumBody(s)+ctxTags([`敵との距離 ${s.dist}"`,s.cover?'敵は地形の中（遮蔽）':'敵は開けた場所',s.inCont?'敵は伝染範囲内（苦痛状態）':''].filter(Boolean))});
+  if(ph==='cmd'){if(Math.random()<.7)st.ms.alive=Math.floor(st.me.n/2);steps=sCommand()}
+  if(ph==='move'){steps=[intro,...sMove()]}
+  if(ph==='shoot'){st.dist=S.d>=2?6+R(14):6+R(10);steps=[intro,...sShoot()];if(S.d>=2)steps.push(targetDecision)}
+  if(ph==='charge'){st.dist=3+R(10);steps=[intro,...sCharge()]}
+  if(ph==='fight'){st.dist=1;st.engaged=true;st.charged=Math.random()<.6;steps=[intro,...sFight()]}
+  steps.push(quizStep(ph));
+  steps.push(()=>({ph:PHN[ph],t:'このフェイズの練習は終わり',body:'',go:'次の場面'}));
+  startRun(steps,st,()=>startPhase());
+}
+/* 射撃フェイズ：期待値で目標選択（中級以上） */
+function targetDecision(st){
+  const w=st.me.rw;const [a,b]=shuffle(POOL[st.d].en).slice(0,2).map(k=>U[k]);const ca=Math.random()<.5,cb=!ca&&Math.random()<.5;
+  const c=x=>({half:true,cover:x,affl:false,crit:'lethal'});
+  const va=ev(w,st.me.n,a,a.n,c(ca)).k/a.n,vb=ev(w,st.me.n,b,b.n,c(cb)).k/b.n;const v=[va,vb],mx=Math.max(...v);
+  return {ph:'射撃',t:'目標の選択（半射程・同じ火力で比べる）',body:`<div class="prof">${uCard(a,null,'e')}${uCard(b,null,'e')}</div>`+ctxTags([`左：${ca?'遮蔽':'開けた場所'}`,`右：${cb?'遮蔽':'開けた場所'}`]),
+   q:`${esc(st.me.nm)}（${st.me.n}体）の${esc(w.nm)}で、ユニットを「削る割合」が大きいのは？`,opts:[`左：${a.nm}`,`右：${b.nm}`],good:i=>v[i]>=mx*0.97-0.005,
+   e:`期待撃破割合：左 ${pct(va)}／右 ${pct(vb)}（5000回試行）。T・セーブ・W・遮蔽の組み合わせで決まる。`};
+}
+
+function refView(){
+  $('main').innerHTML=`<div class="card"><div class="ttl">1ラウンドの流れ</div><table>
+<tr><td>コマンド</td><td>両者+1CP → バトルショック判定（半数以下・解除）</td></tr>
+<tr><td>移動</td><td>通常／アドバンス(+D6、突撃不可)／後退／静止。予備は敵から8"超。終了時に相手のオーバーウォッチ</td></tr>
+<tr><td>射撃</td><td>目標選択（隠れ状態は15"以内のみ）→ 命中 → 負傷 → 配分 → セーブ → ダメージ</td></tr>
+<tr><td>突撃</td><td>12"以内に敵 → 2D6 → 届く目標を宣言 → 移動</td></tr>
+<tr><td>白兵</td><td>全員パイルイン(3") → 先攻 → 手番側から交互 → 全員コンソリデート(3")</td></tr></table></div>
+<div class="card"><div class="ttl">負傷ロール</div><table><tr><td>S ≥ T×2</td><td>2+</td></tr><tr><td>S &gt; T</td><td>3+</td></tr><tr><td>S = T</td><td>4+</td></tr><tr><td>S &lt; T</td><td>5+</td></tr><tr><td>S ≤ T÷2</td><td>6+</td></tr></table></div>
+<div class="card"><div class="ttl">2D6で○以上の確率</div><table>${[3,4,5,6,7,8,9,10,11,12].map(n=>`<tr><td>${n}以上</td><td>${pct(P2(n))}</td></tr>`).join('')}</table></div>
+<div class="card"><div class="ttl">デスガード（11版）</div><table>
+<tr><td>ナーグルの賜物</td><td>伝染範囲内の敵は苦痛状態：T-1＋宣戦布告時に選んだ疫病</td></tr>
+<tr><td>疫病</td><td>ラトルジョイント：セーブ1悪化／スカルスクワーム：相手の射撃に対し遮蔽、相手の白兵の命中-1／スカブラス：M・Ld・OCが1悪化</td></tr>
+<tr><td>伝染範囲</td><td>ラウンドで広がる（上限12"）。各ラウンドの値はアプリで確認</td></tr>
+<tr><td>プレイグマリーン</td><td>射撃後、命中させた敵1ユニットを次の自手番開始まで苦痛状態に</td></tr></table></div>
+<div class="card"><div class="ttl">このゲームの前提</div><p class="note">ユニットカードに数値の出所を表示（11版で確認／一部10版値・要確認／汎用値）。命中・負傷修正は±1まで、遮蔽・高所のBS補正は別枠で扱う。突撃に必要な出目は場面ごとに指定した値。ポイントや詳細はWH40kアプリで確認すること。</p></div>`;
+}
+
+/* ================= 画面切替 ================= */
+const DNOTE={1:'初級：平均的な汎用ユニットで、コアルールの流れと計算だけ。',2:'中級：デスガードと各勢力のバトルライン・ターミネーター。遮蔽・隠れ状態・苦痛状態・コアアビリティが入る。',3:'上級：CPと策略（オーバーウォッチ、コマンドリロール、インセインブレイバリー）、疫病の選択、武器プロファイルの期待値判断が入る。'};
+function show(){
+  for(const k of ['round','phase','ref'])$('t-'+k).setAttribute('aria-selected',k===S.tab);
+  document.querySelectorAll('#diff button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.d===S.d));
+  $('dnote').textContent=DNOTE[S.d];
+  ({round:roundView,phase:phaseView,ref:refView})[S.tab]();
+}
+for(const k of ['round','phase','ref'])$('t-'+k).onclick=()=>{S.tab=k;show()};
+document.querySelectorAll('#diff button').forEach(b=>b.onclick=()=>{S.d=+b.dataset.d;show()});
+const boot=d=>{if(d)for(const k of ['tab','d','sc','tot','st','me','en','phase'])if(k in d)S[k]=d[k];$('sc').textContent=S.sc;$('tot').textContent=S.tot;$('st').textContent=S.st;show()};
+window.claude?.hot?.snapshot?.(()=>({tab:S.tab,d:S.d,sc:S.sc,tot:S.tot,st:S.st,me:S.me,en:S.en,phase:S.phase}));
+window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??null);
+}
+</script>
+</body>
+</html>
